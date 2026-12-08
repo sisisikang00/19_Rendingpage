@@ -1,3 +1,6 @@
+// 접수 내용은 Supabase에 저장됩니다. 이 키는 공개용(anon) 키이며, 읽기는 행 수준 보안으로 막혀 있습니다.
+const SUPABASE_URL = 'https://gnvjphpamqhcrgndbvfh.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdudmpwaHBhbXFoY3JnbmRidmZoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyMjkyMTYsImV4cCI6MjExMTgwNTIxNn0.o4hyvGgriV89qj1nXYbymCnst2efoxubwU3NYmDLF54';
 // SIIII.TR의 모든 화면 상호작용을 한곳에서 관리합니다.
 const $ = (selector, scope = document) => scope.querySelector(selector);
 const $$ = (selector, scope = document) => [...scope.querySelectorAll(selector)];
@@ -154,7 +157,36 @@ if (form) {
     scrollTo({top: $('.reservation-form-section').offsetTop - 40, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
   });
   $('#edit-reservation')?.addEventListener('click', () => { confirmSection.hidden=true; form.hidden=false; setReservationStep(1); $('#destination').focus(); });
-  $('#confirm-reservation')?.addEventListener('click', () => { confirmSection.hidden=true; completeSection.hidden=false; setReservationStep(3); completeSection.focus?.(); });
+  $('#confirm-reservation')?.addEventListener('click', async () => {
+    const button = $('#confirm-reservation');
+    const notice = $('#submit-status');
+    const data = new FormData(form);
+    const payload = {
+      destination: String(data.get('destination') || ''),
+      travel_date: String(data.get('date') || ''),
+      adults: Number(data.get('adults') || 1),
+      children: Number(data.get('children') || 0),
+      trip_type: String(data.get('tripType') || ''),
+      name: String(data.get('name') || '').trim(),
+      phone: String(data.get('phone') || '').trim(),
+      email: String(data.get('email') || '').trim(),
+      request: String(data.get('request') || '').trim() || null
+    };
+    button.disabled = true; button.textContent = '접수 중…'; if (notice) notice.textContent = '';
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/reservations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, Prefer: 'return=minimal' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      confirmSection.hidden=true; completeSection.hidden=false; setReservationStep(3); completeSection.focus?.();
+    } catch (error) {
+      if (notice) notice.textContent = '접수 중 문제가 생겼습니다. 잠시 뒤 다시 시도해 주세요.';
+    } finally {
+      button.disabled = false; button.textContent = '접수하기';
+    }
+  });
   $('#new-reservation')?.addEventListener('click', () => { completeSection.hidden=true; form.hidden=false; form.reset(); dateInput.min=new Date().toISOString().split('T')[0]; requestInput.parentElement.querySelector('.count').textContent='0 / 500'; setReservationStep(1); $('#destination').focus(); });
 }
 
